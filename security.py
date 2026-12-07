@@ -2,7 +2,7 @@ import base64, hashlib, hmac, json, os, time
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
-from .database import get_db
+from database import get_db
 from . import models as m
 
 SECRET_KEY = os.getenv("COMPANY_SECRET_KEY", "CHANGE-THIS-SECRET-BEFORE-DEPLOYMENT")
