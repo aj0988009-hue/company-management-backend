@@ -1,5 +1,7 @@
 
-from fastapi import FastAPI, Depends, HTTPException
+import os
+import hmac
+from fastapi import FastAPI, Depends, HTTPException, Body
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import select
@@ -22,7 +24,7 @@ Base.metadata.create_all(bind=engine)
 # Application
 app = FastAPI(
     title="Company Management — Full Management",
-    version="2.1.0"
+    version="2.2.0"
 )
 
 # Frontend path
@@ -79,6 +81,48 @@ def login(data: s.LoginIn, db: Session = Depends(get_db)):
         "access_token": issue_token(user),
         "token_type": "bearer",
         "role": user.role
+    }
+
+
+# OWNER PASSWORD RECOVERY
+@app.post("/auth/reset-owner-password")
+def reset_owner_password(
+    data: dict = Body(...),
+    db: Session = Depends(get_db)
+):
+    reset_key = os.getenv("OWNER_RESET_KEY")
+
+    if not reset_key:
+        raise HTTPException(
+            503,
+            "Password reset is not configured"
+        )
+
+    supplied_key = str(data.get("reset_key", ""))
+
+    if not hmac.compare_digest(supplied_key, reset_key):
+        raise HTTPException(403, "Invalid reset key")
+
+    new_password = str(data.get("new_password", ""))
+
+    if len(new_password) < 8:
+        raise HTTPException(
+            400,
+            "Password must be at least 8 characters"
+        )
+
+    owner = db.scalar(
+        select(m.User).where(m.User.role == "owner")
+    )
+
+    if not owner:
+        raise HTTPException(404, "Owner account not found")
+
+    owner.password_hash = hash_password(new_password)
+    db.commit()
+
+    return {
+        "message": "Owner password reset successfully"
     }
 
 
